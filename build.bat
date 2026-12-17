@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 rem Usage: build.bat [nosign]   (env CERT_THUMBPRINT = real code-signing cert)
 setlocal
 cd /d "%~dp0"
@@ -10,8 +10,8 @@ call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 if not exist build mkdir build
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\mkicon.ps1 || exit /b 1
 rc /nologo /i src /i build /fo build\app.res src\app.rc || exit /b 1
-cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /W3 /DUNICODE /D_UNICODE /Fo:build\ /Fe:build\SET-PC_Logo.exe src\main.cpp build\app.res /link /SUBSYSTEM:WINDOWS /MANIFEST:NO || exit /b 1
+cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /W3 /DUNICODE /D_UNICODE /Fo:build\ /Fe:build\SET-logo_x64.exe src\main.cpp build\app.res /link /SUBSYSTEM:WINDOWS /MANIFEST:NO || exit /b 1
 if /i "%1"=="nosign" goto done
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\sign.ps1 -File "%~dp0build\SET-PC_Logo.exe" -Thumbprint "%CERT_THUMBPRINT%" || exit /b 1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\sign.ps1 -File "%~dp0build\SET-logo_x64.exe" -Thumbprint "%CERT_THUMBPRINT%" || exit /b 1
 :done
-echo Build OK: build\SET-PC_Logo.exe  version %VER%
+echo Build OK: build\SET-logo_x64.exe  version %VER%

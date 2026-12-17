@@ -1,4 +1,4 @@
-#include <windows.h>
+﻿#include <windows.h>
 #include "version.h"
 1 RT_MANIFEST "app.manifest"
 100 ICON "app.ico"
@@ -13,11 +13,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "SET-PC_Logo Account Picture Tool"
+      VALUE "FileDescription", "SET-logo_x64 Account Picture Tool"
       VALUE "FileVersion", VER_STR
-      VALUE "ProductName", "SET-PC_Logo"
+      VALUE "ProductName", "SET-logo_x64"
       VALUE "ProductVersion", VER_STR
-      VALUE "OriginalFilename", "SET-PC_Logo.exe"
+      VALUE "OriginalFilename", "SET-logo_x64.exe"
     END
   END
   BLOCK "VarFileInfo"

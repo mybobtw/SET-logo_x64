@@ -1,4 +1,4 @@
-﻿// SET-PC_Logo: 將 Windows「帳戶 > 您的資訊」頭像統一設為指定圖檔（全機統一鎖定）。
+﻿// SET-logo_x64: 將 Windows「帳戶 > 您的資訊」頭像統一設為指定圖檔（全機統一鎖定）。
 // MSVC x64 / C++17 / Win32 + GDI+。
 #define _CRT_SECURE_NO_WARNINGS
 #define NOMINMAX
@@ -338,7 +338,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     if (g_cli && AttachConsole(ATTACH_PARENT_PROCESS))
         g_con = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (g_con == INVALID_HANDLE_VALUE) g_con = nullptr;
-    HANDLE mtx = g_cli ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\SET-PC_Logo_Single");
+    HANDLE mtx = g_cli ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\SET-logo_x64_Single");
     if (mtx && GetLastError() == ERROR_ALREADY_EXISTS) {
         if (HWND w = FindWindowW(L"SetPcLogoWnd", nullptr)) { ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); }
         return 0;
@@ -350,7 +350,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     }
     wchar_t ex[MAX_PATH]; GetModuleFileNameW(nullptr, ex, MAX_PATH);
     g_exe = ex; g_exeDir = fs::path(g_exe).parent_path().wstring();
-    g_cfgPath = g_exeDir + L"\\SET-PC_Logo.xml"; g_logPath = g_exeDir + L"\\SET-PC_Logo.log";
+    g_cfgPath = g_exeDir + L"\\SET-logo_x64.xml"; g_logPath = g_exeDir + L"\\SET-logo_x64.log";
     LoadCfg();
     // 來源圖檔：「儲存設定」存的路徑 → exe 同資料夾的 WRAP-logo.png；皆不存在則留空
     for (std::wstring c : { CfgGet(L"Source", L""), g_exeDir + L"\\WRAP-logo.png" })
@@ -359,7 +359,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     if (!g_srcPath.empty()) LoadSource(g_srcPath);
     if (g_cli) {  // 無視窗執行；結束碼 0=成功 1=失敗
         int rc = 0;
-        if (help) Log(L"用法：SET-PC_Logo.exe [--source <圖檔>] [--apply] [--unlock] [--quiet|-q] [--help]");
+        if (help) Log(L"用法：SET-logo_x64.exe [--source <圖檔>] [--apply] [--unlock] [--quiet|-q] [--help]");
         if (!cliSrc.empty()) { if (g_img) { CfgPut(L"Source", g_srcPath); Log(L"已儲存來源圖檔：" + g_srcPath); } else rc = 1; }
         if (!rc && doUnlock) rc = UnlockA() ? 0 : 1;
         if (!rc && doApply) rc = ApplyA() ? 0 : 1;
@@ -386,7 +386,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     RECT r{ 0, 0, 780, 600 };
     DWORD st = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     AdjustWindowRect(&r, st, FALSE);
-    CreateWindowW(wc.lpszClassName, L"SET-PC_Logo 帳戶頭像統一工具  版本 " APP_VER, st, CW_USEDEFAULT, CW_USEDEFAULT,
+    CreateWindowW(wc.lpszClassName, L"SET-logo_x64 帳戶頭像統一工具  版本 " APP_VER, st, CW_USEDEFAULT, CW_USEDEFAULT,
         r.right - r.left, r.bottom - r.top, nullptr, nullptr, hi, nullptr);
     if (!g_wnd) return 1;
     SendMessageW(g_wnd, WM_SETICON, ICON_BIG, (LPARAM)g_icon);
