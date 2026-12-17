@@ -1,0 +1,15 @@
+build/
+x64/
+Debug/
+Release/
+.vs/
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.log
+*.pfx
+src/version.h
+SET-PC_Logo.xml
