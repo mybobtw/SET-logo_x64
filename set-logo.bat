@@ -14,7 +14,6 @@ if not exist "%EXE%" goto noexe
 
 set "IMG=%~1"
 if not defined IMG set "IMG=%~dp0wrap-logo.png"
-set SETLOGO_NOENTER=1
 
 :menu
 cls
@@ -35,20 +34,20 @@ if errorlevel 2 goto unlock
 
 :apply
 if not exist "%IMG%" goto noimg
-start /wait "" "%EXE%" --source "%IMG%" --apply
+"%EXE%" --source "%IMG%" --apply
 goto done
 
 :force
 if not exist "%IMG%" goto noimg
-start /wait "" "%EXE%" --source "%IMG%" --apply --force
+"%EXE%" --source "%IMG%" --apply --force
 goto done
 
 :status
-start /wait "" "%EXE%" --source "%IMG%" --status
+"%EXE%" --source "%IMG%" --status
 goto done
 
 :unlock
-start /wait "" "%EXE%" --unlock
+"%EXE%" --unlock
 goto done
 
 :done

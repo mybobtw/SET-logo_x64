@@ -302,18 +302,6 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(h, m, wp, lp);
 }
 
-// GUI 子系統程式不會讓 cmd 等待，輸出完成後補送 Enter，讓提示字元重新顯示。
-static void PressEnter() {
-    HANDLE in = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (in == INVALID_HANDLE_VALUE) return;
-    INPUT_RECORD r[2]{};
-    for (int i = 0; i < 2; i++) {
-        r[i].EventType = KEY_EVENT; r[i].Event.KeyEvent.bKeyDown = (i == 0); r[i].Event.KeyEvent.wRepeatCount = 1;
-        r[i].Event.KeyEvent.wVirtualKeyCode = VK_RETURN; r[i].Event.KeyEvent.wVirtualScanCode = 0x1C; r[i].Event.KeyEvent.uChar.UnicodeChar = L'\r';
-    }
-    DWORD n; WriteConsoleInputW(in, r, 2, &n); CloseHandle(in);
-}
-
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     g_inst = hi;
     // 命令列：--source <圖檔> --apply --unlock --help
@@ -330,9 +318,10 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
         else help = true;
     }
     g_cli = doApply || doUnlock || doStatus || help || !cliSrc.empty();  // --quiet 單獨使用不算 CLI
-    if (g_cli && AttachConsole(ATTACH_PARENT_PROCESS))
+    if (g_cli)  // 主控台子系統：shell 會等待結束，輸出不會與提示字元交錯
         g_con = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (g_con == INVALID_HANDLE_VALUE) g_con = nullptr;
+    if (!g_cli) { DWORD pl[2]; if (GetConsoleProcessList(pl, 2) <= 1) FreeConsole(); }  // 雙擊啟動 GUI：關閉自動產生的主控台
     HANDLE mtx = g_cli ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\SET-logo_x64_Single");
     if (mtx && GetLastError() == ERROR_ALREADY_EXISTS) {
         if (HWND w = FindWindowW(L"SetPcLogoWnd", nullptr)) { ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); }
@@ -372,7 +361,6 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
         if (!rc && doUnlock) rc = UnlockA() ? 0 : 1;
         if (!rc && doApply) rc = ApplyA(force) ? 0 : 1;
         delete g_img; G::GdiplusShutdown(tok);
-        if (g_con && !GetEnvironmentVariableW(L"SETLOGO_NOENTER", nullptr, 0)) PressEnter();  // bat 內執行時略過
         return rc;
     }
     g_icon = (HICON)LoadImageW(hi, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, 32, 32, 0);

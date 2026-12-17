@@ -10,7 +10,7 @@ call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 if not exist build mkdir build
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\mkicon.ps1 || exit /b 1
 rc /nologo /i src /i build /fo build\app.res src\app.rc || exit /b 1
-cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /W3 /DUNICODE /D_UNICODE /Fo:build\ /Fe:build\set-logo_x64.exe src\main.cpp build\app.res /link /SUBSYSTEM:WINDOWS /MANIFEST:NO || exit /b 1
+cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /W3 /DUNICODE /D_UNICODE /Fo:build\ /Fe:build\set-logo_x64.exe src\main.cpp build\app.res /link /SUBSYSTEM:CONSOLE /ENTRY:wWinMainCRTStartup /MANIFEST:NO || exit /b 1
 if /i "%1"=="nosign" goto done
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\sign.ps1 -File "%~dp0build\set-logo_x64.exe" -Thumbprint "%CERT_THUMBPRINT%" || exit /b 1
 :done
