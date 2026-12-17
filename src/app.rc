@@ -17,7 +17,7 @@ BEGIN
       VALUE "FileVersion", VER_STR
       VALUE "ProductName", "SET-logo_x64"
       VALUE "ProductVersion", VER_STR
-      VALUE "OriginalFilename", "SET-logo_x64.exe"
+      VALUE "OriginalFilename", "set-logo_x64.exe"
     END
   END
   BLOCK "VarFileInfo"

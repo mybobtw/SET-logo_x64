@@ -8,12 +8,12 @@ cd /d "%~dp0"
 net session >nul 2>&1
 if errorlevel 1 goto elevate
 
-set "EXE=%~dp0SET-logo_x64.exe"
-if not exist "%EXE%" set "EXE=%~dp0build\SET-logo_x64.exe"
+set "EXE=%~dp0set-logo_x64.exe"
+if not exist "%EXE%" set "EXE=%~dp0build\set-logo_x64.exe"
 if not exist "%EXE%" goto noexe
 
 set "IMG=%~1"
-if not defined IMG set "IMG=%~dp0WRAP-logo.png"
+if not defined IMG set "IMG=%~dp0wrap-logo.png"
 set SETLOGO_NOENTER=1
 
 :menu
@@ -64,7 +64,7 @@ pause
 goto menu
 
 :noexe
-echo [錯誤] 找不到 SET-logo_x64.exe，請先執行 build.bat 建置。
+echo [錯誤] 找不到 set-logo_x64.exe，請先執行 build.bat 建置。
 pause
 exit /b 1
 

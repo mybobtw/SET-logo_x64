@@ -1,4 +1,4 @@
-﻿build/
+build/
 x64/
 Debug/
 Release/
@@ -12,4 +12,3 @@ Release/
 *.log
 *.pfx
 src/version.h
-SET-logo_x64.xml

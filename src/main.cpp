@@ -13,7 +13,6 @@ using std::max;
 #include <string>
 #include <vector>
 #include <memory>
-#include <map>
 #include <filesystem>
 #include <cstdio>
 #include "version.h"
@@ -35,7 +34,7 @@ namespace fs = std::filesystem;
 #define APP_VER W1(VER_STR)
 
 // ---------- 常數 ----------
-enum { IDC_SRC = 101, IDC_BROWSE, IDC_LOG, IDC_INFO, IDC_A_TEXT, IDC_A_APPLY, IDC_A_UNLOCK, IDC_SAVE };
+enum { IDC_SRC = 101, IDC_BROWSE, IDC_LOG, IDC_INFO, IDC_A_TEXT, IDC_A_APPLY, IDC_A_UNLOCK };
 static const int IDI_APP = 100, IDR_SEAL = 101;  // 與 app.rc 對應
 
 static const wchar_t* kPicDir = L"C:\\ProgramData\\Microsoft\\User Account Pictures";
@@ -51,8 +50,7 @@ static HFONT g_font;
 static HBRUSH g_bgBrush;
 static HICON g_icon, g_iconSm;
 static G::Bitmap *g_img, *g_seal;
-static std::wstring g_exeDir, g_exe, g_cfgPath, g_logPath, g_srcPath;
-static std::map<std::wstring, std::wstring> g_kv;
+static std::wstring g_exeDir, g_exe, g_logPath, g_srcPath;
 static HANDLE g_con;  // CLI 模式的主控台輸出
 static bool g_cli, g_quiet;
 
@@ -73,45 +71,6 @@ static void Log(const std::wstring& m) {
     if (g_log) {
         SendMessageW(g_log, EM_SETSEL, (WPARAM)-1, -1);
         SendMessageW(g_log, EM_REPLACESEL, FALSE, (LPARAM)line.c_str());
-    }
-}
-
-// ---------- 設定檔 (XML) ----------
-static std::wstring XmlEsc(const std::wstring& s) {
-    std::wstring o;
-    for (wchar_t c : s) switch (c) { case L'&': o += L"&amp;"; break; case L'<': o += L"&lt;"; break; case L'>': o += L"&gt;"; break; default: o += c; }
-    return o;
-}
-static std::wstring XmlUnesc(std::wstring s) {
-    for (auto& p : { std::pair<const wchar_t*, wchar_t>{ L"&lt;", L'<' }, { L"&gt;", L'>' }, { L"&amp;", L'&' } })
-        for (size_t i; (i = s.find(p.first)) != std::wstring::npos;) s.replace(i, wcslen(p.first), 1, p.second);
-    return s;
-}
-static std::wstring CfgGet(const std::wstring& k, const std::wstring& def) { auto i = g_kv.find(k); return i == g_kv.end() ? def : i->second; }
-static void CfgPut(const std::wstring& k, const std::wstring& v) {
-    g_kv[k] = v;
-    std::wstring x = L"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<Config>\r\n";
-    for (auto& e : g_kv) x += L"  <" + e.first + L">" + XmlEsc(e.second) + L"</" + e.first + L">\r\n";
-    x += L"</Config>\r\n";
-    if (FILE* f = _wfopen(g_cfgPath.c_str(), L"wb")) { std::string u = ToUtf8(x); fwrite(u.data(), 1, u.size(), f); fclose(f); }
-}
-static void LoadCfg() {
-    g_kv.clear();
-    FILE* f = _wfopen(g_cfgPath.c_str(), L"rb");
-    if (!f) return;
-    std::string u; char b[4096]; size_t r;
-    while ((r = fread(b, 1, sizeof b, f)) > 0) u.append(b, r);
-    fclose(f);
-    int n = MultiByteToWideChar(CP_UTF8, 0, u.c_str(), (int)u.size(), nullptr, 0);
-    std::wstring w(n, 0); MultiByteToWideChar(CP_UTF8, 0, u.c_str(), (int)u.size(), w.data(), n);
-    size_t p = w.find(L"<Config>");
-    while (p != std::wstring::npos && (p = w.find(L"<", p + 1)) != std::wstring::npos) {  // 逐一解析 <Key>value</Key>
-        size_t e = w.find(L">", p); if (e == std::wstring::npos) break;
-        std::wstring k = w.substr(p + 1, e - p - 1);
-        if (k.empty() || k[0] == L'/') break;
-        size_t c = w.find(L"</" + k + L">", e); if (c == std::wstring::npos) break;
-        g_kv[k] = XmlUnesc(w.substr(e + 1, c - e - 1));
-        p = c;
     }
 }
 
@@ -172,7 +131,7 @@ static bool SaveScaled(const std::wstring& path, int sz, bool bmp) {
 }
 
 // ---------- 套用狀態 ----------
-// 以檔案雜湊 (FNV-1a 64) 判斷：來源圖檔未變、user.png 仍是上次寫入的內容、UseDefaultTile = 1。
+// 不存檔，直接比對：UseDefaultTile = 1，且 user.png 與「以目前來源圖檔重新轉出的 user.png」相同 (FNV-1a 64 雜湊)。
 static std::wstring FileHash(const std::wstring& path) {
     FILE* f = _wfopen(path.c_str(), L"rb");
     if (!f) return L"";
@@ -187,14 +146,23 @@ static DWORD GetUseDefaultTile() {
     if (RegGetValueW(HKEY_LOCAL_MACHINE, kPolicyKey, L"UseDefaultTile", RRF_RT_REG_DWORD | RRF_SUBKEY_WOW6464KEY, nullptr, &v, &sz)) return 0;
     return v;
 }
+static std::wstring UserPngPath() { return std::wstring(kPicDir) + L"\\user.png"; }
 static bool IsApplied() {
-    std::wstring a = CfgGet(L"AppliedSource", L""), u = CfgGet(L"AppliedUserPng", L"");
-    return !a.empty() && !u.empty() && FileHash(g_srcPath) == a && FileHash(std::wstring(kPicDir) + L"\\user.png") == u && GetUseDefaultTile() == 1;
+    if (!g_img || GetUseDefaultTile() != 1) return false;
+    std::wstring cur = FileHash(UserPngPath());
+    if (cur.empty()) return false;
+    wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp);
+    std::wstring tp = std::wstring(tmp) + L"set-logo_x64_check.png";
+    bool ok = SaveScaled(tp, 448, false) && FileHash(tp) == cur;
+    DeleteFileW(tp.c_str());
+    return ok;
 }
 static std::wstring StatusText() {
-    if (IsApplied()) return L"已套用（" + CfgGet(L"AppliedAt", L"") + L"）";
-    if (!CfgGet(L"AppliedAt", L"").empty()) return L"曾套用，但來源圖檔或系統狀態已變更，需重新套用";
-    return L"尚未套用";
+    if (!IsApplied()) return L"尚未套用，或來源圖檔／系統狀態已變更";
+    WIN32_FILE_ATTRIBUTE_DATA fa{}; SYSTEMTIME st{}; FILETIME lt;
+    if (GetFileAttributesExW(UserPngPath().c_str(), GetFileExInfoStandard, &fa)) { FileTimeToLocalFileTime(&fa.ftLastWriteTime, &lt); FileTimeToSystemTime(&lt, &st); }
+    wchar_t b[64]; swprintf(b, 64, L"已套用（%04d-%02d-%02d %02d:%02d）", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
+    return b;
 }
 
 // ---------- 模式 A ----------
@@ -222,18 +190,11 @@ static bool ApplyA(bool force) {
     }
     bool rg = SetUseDefaultTile(1);
     Log(rg ? L"已設定 UseDefaultTile = 1" : L"設定 UseDefaultTile 失敗");
-    if (ok && rg) {
-        SYSTEMTIME t; GetLocalTime(&t); wchar_t ts[32];
-        swprintf(ts, 32, L"%04d-%02d-%02d %02d:%02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-        CfgPut(L"AppliedSource", FileHash(g_srcPath)); CfgPut(L"AppliedUserPng", FileHash(d + L"\\user.png"));
-        CfgPut(L"AppliedAt", ts); CfgPut(L"AppliedVersion", APP_VER);
-    }
     Log(ok && rg ? L"執行完成" : L"執行完成，但有錯誤，請檢視上方訊息");
     return ok && rg;
 }
 static bool UnlockA() {
     bool r = SetUseDefaultTile(0);
-    if (r) for (auto k : { L"AppliedSource", L"AppliedUserPng", L"AppliedAt", L"AppliedVersion" }) CfgPut(k, L"");
     Log(r ? L"已解除鎖定：UseDefaultTile = 0" : L"解除鎖定失敗（請確認管理員權限）");
     return r;
 }
@@ -273,7 +234,7 @@ static void Browse() {
         Log(L"已選擇圖檔：" + std::wstring(f));
     }
 }
-static COLORREF BtnColor(int id) { return id == IDC_BROWSE ? RGB(111, 66, 193) : id == IDC_A_UNLOCK ? RGB(192, 57, 43) : id == IDC_SAVE ? RGB(39, 150, 90) : RGB(230, 126, 34); }
+static COLORREF BtnColor(int id) { return id == IDC_BROWSE ? RGB(111, 66, 193) : id == IDC_A_UNLOCK ? RGB(192, 57, 43) : RGB(230, 126, 34); }
 static void DrawBtn(DRAWITEMSTRUCT* d) {
     COLORREF c = BtnColor((int)d->CtlID);
     if (d->itemState & ODS_SELECTED) c = RGB(GetRValue(c) * 8 / 10, GetGValue(c) * 8 / 10, GetBValue(c) * 8 / 10);
@@ -308,7 +269,6 @@ static void Build() {
     Mk(L"STATIC", L"全機統一鎖定：將來源圖檔縮放後覆寫 C:\\ProgramData\\Microsoft\\User Account Pictures\\ 內的 user / guest 預設頭像（共 8 個檔案），並將 UseDefaultTile 設為 1，全機統一使用此圖。覆寫前會自動取得資料夾擁有權並授予 Administrators 完全控制權。", 0, 12, 196, 756, 70, IDC_A_TEXT);
     Mk(L"BUTTON", L"套用（全機統一鎖定）", BS_OWNERDRAW | WS_TABSTOP, 12, 276, 220, 38, IDC_A_APPLY);
     Mk(L"BUTTON", L"解除鎖定", BS_OWNERDRAW | WS_TABSTOP, 248, 276, 160, 38, IDC_A_UNLOCK);
-    Mk(L"BUTTON", L"儲存設定", BS_OWNERDRAW | WS_TABSTOP, 424, 276, 160, 38, IDC_SAVE);
     Mk(L"STATIC", L"執行狀態與訊息：", 0, 12, 330, 200, 24, 0);
     g_log = Mk(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL, 12, 356, 756, 232, IDC_LOG, WS_EX_CLIENTEDGE);
     SendMessageW(g_log, EM_SETLIMITTEXT, 1 << 20, 0);
@@ -333,7 +293,6 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         case IDC_BROWSE: Browse(); break;
         case IDC_A_APPLY: GetWindowTextW(g_src, b, 1024); g_srcPath = b; ApplyA(true); UpdateInfo(); InvalidateRect(h, nullptr, FALSE); break;
         case IDC_A_UNLOCK: UnlockA(); UpdateInfo(); break;
-        case IDC_SAVE: GetWindowTextW(g_src, b, 1024); g_srcPath = b; CfgPut(L"Source", g_srcPath); Log(L"設定已儲存至 " + g_cfgPath); break;
         }
         SetCursor(old);
         return 0;
@@ -386,11 +345,9 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     }
     wchar_t ex[MAX_PATH]; GetModuleFileNameW(nullptr, ex, MAX_PATH);
     g_exe = ex; g_exeDir = fs::path(g_exe).parent_path().wstring();
-    g_cfgPath = g_exeDir + L"\\SET-logo_x64.xml"; g_logPath = g_exeDir + L"\\SET-logo_x64.log";
-    LoadCfg();
-    // 來源圖檔：「儲存設定」存的路徑 → exe 同資料夾的 WRAP-logo.png；皆不存在則留空
-    for (std::wstring c : { CfgGet(L"Source", L""), g_exeDir + L"\\WRAP-logo.png" })
-        if (!c.empty() && Exists(c)) { g_srcPath = c; break; }
+    g_logPath = g_exeDir + L"\\set-logo_x64.log";
+    // 來源圖檔：exe 同資料夾的 wrap-logo.png；不存在則留空
+    if (Exists(g_exeDir + L"\\wrap-logo.png")) g_srcPath = g_exeDir + L"\\wrap-logo.png";
     if (!cliSrc.empty()) g_srcPath = cliSrc;
     if (!g_srcPath.empty()) LoadSource(g_srcPath);
     if (g_cli) {  // 無視窗執行；結束碼 0=成功 1=失敗
@@ -398,9 +355,9 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
         if (help && g_con) {  // 純英文用法，不加時間戳記
             static const wchar_t* u =
                 L"\r\nSET-logo_x64 - set the default account picture for all users\r\n\r\n"
-                L"Usage: SET-logo_x64.exe [options]\r\n\r\n"
+                L"Usage: set-logo_x64.exe [options]\r\n\r\n"
                 L"Options:\r\n"
-                L"  --source <file>   Set the source image (saved to the config file)\r\n"
+                L"  --source <file>   Source image to use (default: wrap-logo.png next to the exe)\r\n"
                 L"  --apply           Apply the picture to all users (skipped if already applied)\r\n"
                 L"  --unlock          Unlock: set UseDefaultTile to 0\r\n"
                 L"  --status          Show apply status (exit code 0 = applied, 1 = not applied)\r\n"
@@ -410,7 +367,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
                 L"Exit code: 0 = success, 1 = failure\r\n";
             DWORD n; WriteConsoleW(g_con, u, (DWORD)wcslen(u), &n, nullptr);
         }
-        if (!cliSrc.empty()) { if (g_img) { CfgPut(L"Source", g_srcPath); Log(L"已儲存來源圖檔：" + g_srcPath); } else rc = 1; }
+        if (!cliSrc.empty() && !g_img) rc = 1;
         if (!rc && doStatus && !doApply && !doUnlock) { Log(L"套用狀態：" + StatusText()); rc = IsApplied() ? 0 : 1; }
         if (!rc && doUnlock) rc = UnlockA() ? 0 : 1;
         if (!rc && doApply) rc = ApplyA(force) ? 0 : 1;
