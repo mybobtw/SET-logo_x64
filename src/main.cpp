@@ -395,7 +395,21 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     if (!g_srcPath.empty()) LoadSource(g_srcPath);
     if (g_cli) {  // 無視窗執行；結束碼 0=成功 1=失敗
         int rc = 0;
-        if (help) Log(L"用法：SET-logo_x64.exe [--source <圖檔>] [--apply] [--unlock] [--status] [--force|-f] [--quiet|-q] [--help]");
+        if (help && g_con) {  // 純英文用法，不加時間戳記
+            static const wchar_t* u =
+                L"\r\nSET-logo_x64 - set the default account picture for all users\r\n\r\n"
+                L"Usage: SET-logo_x64.exe [options]\r\n\r\n"
+                L"Options:\r\n"
+                L"  --source <file>   Set the source image (saved to the config file)\r\n"
+                L"  --apply           Apply the picture to all users (skipped if already applied)\r\n"
+                L"  --unlock          Unlock: set UseDefaultTile to 0\r\n"
+                L"  --status          Show apply status (exit code 0 = applied, 1 = not applied)\r\n"
+                L"  --force, -f       Force re-apply even if already applied\r\n"
+                L"  --quiet, -q       Suppress console output (log file is still written)\r\n"
+                L"  --help, /?        Show this help\r\n\r\n"
+                L"Exit code: 0 = success, 1 = failure\r\n";
+            DWORD n; WriteConsoleW(g_con, u, (DWORD)wcslen(u), &n, nullptr);
+        }
         if (!cliSrc.empty()) { if (g_img) { CfgPut(L"Source", g_srcPath); Log(L"已儲存來源圖檔：" + g_srcPath); } else rc = 1; }
         if (!rc && doStatus && !doApply && !doUnlock) { Log(L"套用狀態：" + StatusText()); rc = IsApplied() ? 0 : 1; }
         if (!rc && doUnlock) rc = UnlockA() ? 0 : 1;
